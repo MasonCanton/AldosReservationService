@@ -1,0 +1,10 @@
+[ {
+  "id" : "test-123",
+  "customerName" : "Test Customer",
+  "email" : "test@example.com",
+  "phone" : "1234567890",
+  "partySize" : 4,
+  "date" : "2026-12-10",
+  "time" : "19:00",
+  "tableNumber" : 3
+} ]
