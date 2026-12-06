@@ -1,18 +1,23 @@
-import { AppBar, Toolbar, Button, IconButton, Drawer, List, ListItem, ListItemText, Box, useTheme, useMediaQuery } from '@mui/material';
+import { AppBar, Button, IconButton, Drawer, List, ListItemButton, ListItemText, Box } from '@mui/material';
 import { Menu as MenuIcon } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import AldosLogo from '../images/aldos-logo.png';
 import Image from '../images/Aldorks.png';
+import ReservationDialog from './ReservationDialog';
 import '../App.css';
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const [reservationOpen, setReservationOpen] = useState(false);
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
+  };
+
+  const handleReservationOpen = () => {
+    setMobileOpen(false);
+    setReservationOpen(true);
   };
 
   const menuItems = [
@@ -27,8 +32,7 @@ export default function Navbar() {
     <Box sx={{ width: 280, pt: 2 }}>
       <List>
         {menuItems.map((item) => (
-          <ListItem 
-            button 
+          <ListItemButton
             key={item.text} 
             component={Link} 
             to={item.path}
@@ -54,20 +58,19 @@ export default function Navbar() {
                 fontSize: '1.1rem'
               }}
             />
-          </ListItem>
+          </ListItemButton>
         ))}
-        <ListItem 
-          button 
-          component="a"
-          href="https://direct.chownow.com/order/40253/locations/61137"
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={handleDrawerToggle}
+        <ListItemButton
+          component="button"
+          onClick={handleReservationOpen}
           sx={{
             minHeight: 56,
             mx: 2,
             borderRadius: 2,
             mb: 1,
+            width: 'calc(100% - 32px)',
+            textAlign: 'left',
+            background: 'transparent',
             '&:hover': {
               backgroundColor: 'rgba(207, 46, 46, 0.1)',
               transform: 'translateX(8px)',
@@ -76,7 +79,7 @@ export default function Navbar() {
           }}
         >
           <ListItemText 
-            primary="Order Online" 
+            primary="Make a Reservation"
             sx={{ 
               color: '#cf2e2e',
               fontFamily: 'Open Sans, sans-serif',
@@ -84,20 +87,21 @@ export default function Navbar() {
               fontSize: '1.1rem'
             }}
           />
-        </ListItem>
+        </ListItemButton>
       </List>
     </Box>
   );
 
   return (
-    <AppBar 
-      sx={{ 
-        backgroundColor: '#cf2e2e', 
-        color: 'white',
-        boxShadow: '0 4px 20px rgba(207, 46, 46, 0.3)',
-        position: 'static'
-      }}
-    >
+    <>
+      <AppBar
+        sx={{
+          backgroundColor: '#cf2e2e',
+          color: 'white',
+          boxShadow: '0 4px 20px rgba(207, 46, 46, 0.3)',
+          position: 'static'
+        }}
+      >
       {/* Desktop Layout */}
       <Box sx={{ 
         display: { xs: 'none', md: 'flex' }, 
@@ -161,11 +165,9 @@ export default function Navbar() {
               {item.text}
             </Button>
           ))}
-          <Button 
+          <Button
             color="inherit" 
-            href="https://direct.chownow.com/order/40253/locations/61137" 
-            target="_blank" 
-            rel="noopener noreferrer"
+            onClick={handleReservationOpen}
             sx={{
               minHeight: 48,
               minWidth: 48,
@@ -185,7 +187,7 @@ export default function Navbar() {
               transition: 'all 0.3s ease'
             }}
           >
-            Order Online
+            Make a Reservation
           </Button>
         </Box>
 
@@ -283,6 +285,11 @@ export default function Navbar() {
       >
         {drawer}
       </Drawer>
-    </AppBar>
+      </AppBar>
+      <ReservationDialog
+        open={reservationOpen}
+        onClose={() => setReservationOpen(false)}
+      />
+    </>
   );
-}   
+}

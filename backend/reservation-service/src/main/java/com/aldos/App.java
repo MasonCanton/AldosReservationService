@@ -27,6 +27,8 @@ public class App {
     private static final List<Reservation> reservations = new ArrayList<>();
     private static final HttpClient httpClient = HttpClient.newHttpClient();
     private static final String STORAGE_URL ="http://localhost:8084/storage/reservations";
+    private static final String ALLOWED_ORIGIN =
+        System.getenv().getOrDefault("RESERVATION_ALLOWED_ORIGIN", "*");
 
 
     public static void main(String[] args) throws IOException, InterruptedException {
@@ -54,6 +56,12 @@ public class App {
         });
 
         server.createContext("/reservations", (exchange) -> {
+
+        if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
+            addReservationCorsHeaders(exchange);
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
 
         // Handle GET requests
         if (exchange.getRequestMethod().equalsIgnoreCase("GET")) {
@@ -139,6 +147,8 @@ public class App {
             exchange.sendResponseHeaders(405, -1);
             return;
         }
+
+        addReservationCorsHeaders(exchange);
 
     try {
         synchronized(reservations){
@@ -234,6 +244,14 @@ public class App {
 
         System.out.println("Reservation Service running on port 8083");
     }
+
+    private static void addReservationCorsHeaders(HttpExchange exchange) {
+        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", ALLOWED_ORIGIN);
+        exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "POST, OPTIONS");
+        exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
+        exchange.getResponseHeaders().set("Access-Control-Max-Age", "600");
+    }
+
     private static void validateReservation(Reservation reservation) {
 
         // Check that required date and time fields exist
