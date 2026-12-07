@@ -1,10 +1,37 @@
 [ {
-  "id" : "test-123",
-  "customerName" : "Test Customer",
-  "email" : "test@example.com",
-  "phone" : "1234567890",
-  "partySize" : 4,
-  "date" : "2026-12-10",
-  "time" : "19:00",
-  "tableNumber" : 3
+  "id" : "4139943b-2616-4cdc-912f-a202c58e4dac",
+  "customerName" : "Antonio S Cascio",
+  "email" : "antoniocascio06@gmail.com",
+  "phone" : "12014667272",
+  "partySize" : 5,
+  "date" : "2026-12-06",
+  "time" : "18:00",
+  "tableNumber" : 7
+}, {
+  "id" : "e5a34345-e727-4e9f-a553-2f1c8cdfbef5",
+  "customerName" : "Antonio Cascio",
+  "email" : "antoniocascio06@gmail.com",
+  "phone" : "12014667272",
+  "partySize" : 6,
+  "date" : "2026-12-06",
+  "time" : "18:00",
+  "tableNumber" : 8
+}, {
+  "id" : "1105ba0c-e018-49b9-be91-86337ae98a1d",
+  "customerName" : "Antonio Cascio",
+  "email" : "antoniocascio06@gmail.com",
+  "phone" : "12014667272",
+  "partySize" : 6,
+  "date" : "2026-12-06",
+  "time" : "18:00",
+  "tableNumber" : 9
+}, {
+  "id" : "9255fc55-41aa-4f2c-81ae-8d8bfbbee7e3",
+  "customerName" : "Antonio S Cascio",
+  "email" : "antoniocascio06@gmail.com",
+  "phone" : "12014667272",
+  "partySize" : 6,
+  "date" : "2026-12-06",
+  "time" : "18:00",
+  "tableNumber" : 10
 } ]

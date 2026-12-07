@@ -12,6 +12,7 @@ import EventDinner from './pages/EventDinner';
 import EventLunch from './pages/EventLunch';
 import WineList from './pages/WineList';
 import DessertDrinks from './pages/DessertDrinks';
+import Reservations from './pages/Reservations';
 
 function App() {
   return (
@@ -27,6 +28,7 @@ function App() {
         <Route path="/EventLunch" element={<EventLunch />} />
         <Route path="/WineList" element={<WineList />} />
         <Route path="/BarMenu" element={<BarMenu />} />
+        <Route path="/reservations" element={<Reservations />} />
         <Route path="/CocktailMenu" element={<CocktailMenu />} />
         <Route path="/DessertDrinks" element={<DessertDrinks />} />
       </Routes>

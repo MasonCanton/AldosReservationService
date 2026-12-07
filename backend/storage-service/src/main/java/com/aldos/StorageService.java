@@ -54,4 +54,25 @@ public class StorageService {
 
         return removed;
     }
+
+// Update an existing reservation using its ID
+    public static synchronized boolean updateReservation(Reservation updatedReservation) throws IOException {
+
+        List<Reservation> reservations = getReservations();
+
+        for (int i = 0; i < reservations.size(); i++) {
+
+            if (reservations.get(i).getId().equals(updatedReservation.getId())) {
+
+                reservations.set(i, updatedReservation);
+
+                objectMapper.writerWithDefaultPrettyPrinter()
+                    .writeValue(storageFile, reservations);
+
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

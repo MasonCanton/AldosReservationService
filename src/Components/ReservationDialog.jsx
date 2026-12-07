@@ -52,6 +52,8 @@ export default function ReservationDialog({ open, onClose }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState(null);
+  const [availableTables, setAvailableTables] = useState([]);
+  const [checkingAvailability, setCheckingAvailability] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -61,6 +63,44 @@ export default function ReservationDialog({ open, onClose }) {
       setConfirmation(null);
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open || confirmation) {
+      return;
+    }
+
+    const fetchAvailability = async () => {
+      setCheckingAvailability(true);
+      setAvailableTables([]);
+      setError('');
+
+      try {
+        const params = new URLSearchParams({
+          date: reservation.date,
+          time: reservation.time,
+          partySize: String(reservation.partySize)
+        });
+
+        const response = await fetch(
+          `${reservationApiUrl}/availability?${params.toString()}`
+        );
+
+        if (!response.ok) {
+          throw new Error('Could not check table availability.');
+        }
+
+        const data = await response.json();
+        setAvailableTables(data);
+      } catch (err) {
+        setAvailableTables([]);
+        setError(err.message);
+      } finally {
+        setCheckingAvailability(false);
+      }
+    };
+
+    fetchAvailability();
+  }, [open, confirmation, reservation.date, reservation.time, reservation.partySize]);
 
   const handleClose = () => {
     if (!submitting) {
@@ -134,7 +174,7 @@ export default function ReservationDialog({ open, onClose }) {
         <IconButton
           aria-label="Close reservation dialog"
           onClick={handleClose}
-          disabled={submitting}
+          disabled={submitting || checkingAvailability || availableTables.length === 0}
           sx={{ ml: 'auto' }}
         >
           <Close />
@@ -240,6 +280,38 @@ export default function ReservationDialog({ open, onClose }) {
                   </MenuItem>
                 ))}
               </TextField>
+            </Box>
+            <Box sx={{ mt: 3 }}>
+              <Typography variant="h6" sx={{ mb: 1 }}>
+                Available Tables
+              </Typography>
+
+              {checkingAvailability ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <CircularProgress size={20} />
+                  <Typography color="text.secondary">
+                    Checking availability...
+                  </Typography>
+                </Box>
+              ) : availableTables.length === 0 ? (
+                <Alert severity="warning">
+                  No tables are available for this date and time.
+                  Please try another time.
+                </Alert>
+              ) : (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                  {availableTables.map((table) => (
+                    <Alert
+                      key={table.tableNumber}
+                      severity="success"
+                      icon={false}
+                      sx={{ py: 0, px: 2 }}
+                    >
+                      Table {table.tableNumber} · Seats {table.capacity}
+                    </Alert>
+                  ))}
+                </Box>
+              )}
             </Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
               For parties outside this size, please call us at 201.891.2618.

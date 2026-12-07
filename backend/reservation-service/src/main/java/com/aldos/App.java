@@ -17,6 +17,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 public class App {
 
@@ -36,8 +38,11 @@ public class App {
         // Create an HTTP server on port 8083
         HttpServer server = HttpServer.create(new InetSocketAddress(8083), 0);
 
+
         // Create a health endpoint
         server.createContext("/health", (exchange) -> {
+
+            addReservationCorsHeaders(exchange);
 
             String response = """
                 {
@@ -55,13 +60,68 @@ public class App {
             }
         });
 
+        server.createContext("/availability", exchange -> {
+
+            addReservationCorsHeaders(exchange);
+
+            if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
+
+            if (!exchange.getRequestMethod().equalsIgnoreCase("GET")) {
+                exchange.sendResponseHeaders(405, -1);
+                return;
+            }
+
+            try {
+                String query = exchange.getRequestURI().getQuery();
+
+                if (query == null || query.isBlank()) {
+                    throw new IllegalArgumentException("Missing query parameters");
+                }
+                Map<String, String> params = Arrays.stream(query.split("&"))
+                        .map(param -> param.split("="))
+                        .collect(Collectors.toMap(
+                                param -> param[0],
+                                param -> param[1]
+                        ));
+
+                String date = params.get("date");
+                String time = params.get("time");
+                int partySize = Integer.parseInt(params.get("partySize"));
+
+                List<Table> availableTables = getAvailableTables(date, time, partySize);
+
+                String response = objectMapper.writeValueAsString(availableTables);
+
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, response.getBytes().length);
+
+                try (OutputStream output = exchange.getResponseBody()) {
+                    output.write(response.getBytes());
+                }
+
+            } catch (Exception e) {
+                String response = "{\"error\":\"Invalid availability request\"}";
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(400, response.getBytes().length);
+
+                try (OutputStream output = exchange.getResponseBody()) {
+                    output.write(response.getBytes());
+                }
+            }
+        });
+
         server.createContext("/reservations", (exchange) -> {
 
-        if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
             addReservationCorsHeaders(exchange);
-            exchange.sendResponseHeaders(204, -1);
-            return;
-        }
+
+            if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
+                exchange.sendResponseHeaders(204, -1);
+                exchange.close();
+                return;
+            }
 
         // Handle GET requests
         if (exchange.getRequestMethod().equalsIgnoreCase("GET")) {
@@ -140,6 +200,93 @@ public class App {
 
             return;
         }
+
+    // PUT: Update an existing reservation
+    if (exchange.getRequestMethod().equalsIgnoreCase("PUT")) {
+
+        System.out.println("PUT REQUEST RECEIVED");
+        String path = exchange.getRequestURI().getPath();
+        String id = path.substring("/reservations/".length());
+
+        Reservation incoming = objectMapper.readValue(
+            exchange.getRequestBody(),
+            Reservation.class
+        );
+
+        synchronized (reservations) {
+
+            int existingIndex = -1;
+
+            for (int i = 0; i < reservations.size(); i++) {
+                if (reservations.get(i).getId().equals(id)) {
+                    existingIndex = i;
+                    break;
+                }
+            }
+
+            if (existingIndex == -1) {
+                String response = "{\"error\":\"Reservation not found\"}";
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(404, response.getBytes().length);
+
+                try (OutputStream output = exchange.getResponseBody()) {
+                    output.write(response.getBytes());
+                }
+                return;
+            }
+
+            try {
+                validateReservation(incoming);
+
+                int tableNumber = assignTableForUpdate(incoming, id);
+
+                Reservation updatedReservation = new Reservation(
+                    id,
+                    incoming.getCustomerName(),
+                    incoming.getEmail(),
+                    incoming.getPhone(),
+                    incoming.getPartySize(),
+                    incoming.getDate(),
+                    incoming.getTime()
+                );
+
+                updatedReservation.setTableNumber(tableNumber);
+
+                updateReservationInStorage(updatedReservation);
+
+                reservations.set(existingIndex, updatedReservation);
+
+            } catch (IllegalArgumentException e) {
+                String response = "{\"error\":\"" + e.getMessage() + "\"}";
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(400, response.getBytes().length);
+
+                try (OutputStream output = exchange.getResponseBody()) {
+                    output.write(response.getBytes());
+                }
+                return;
+
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                exchange.sendResponseHeaders(500, -1);
+                return;
+
+            } catch (IOException e) {
+                exchange.sendResponseHeaders(503, -1);
+                return;
+            }
+        }
+
+        String response = "{\"message\":\"Reservation updated successfully\"}";
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, response.getBytes().length);
+
+        try (OutputStream output = exchange.getResponseBody()) {
+            output.write(response.getBytes());
+        }
+
+        return;
+    }
 
 
         // Only allow POST requests otherwise
@@ -246,10 +393,25 @@ public class App {
     }
 
     private static void addReservationCorsHeaders(HttpExchange exchange) {
-        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", ALLOWED_ORIGIN);
-        exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "POST, OPTIONS");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
-        exchange.getResponseHeaders().set("Access-Control-Max-Age", "600");
+        exchange.getResponseHeaders().set(
+            "Access-Control-Allow-Origin",
+            "http://localhost:3000"
+        );
+
+        exchange.getResponseHeaders().set(
+            "Access-Control-Allow-Methods",
+            "GET, POST, PUT, DELETE, OPTIONS"
+        );
+
+        exchange.getResponseHeaders().set(
+            "Access-Control-Allow-Headers",
+            "Content-Type"
+        );
+
+        exchange.getResponseHeaders().set(
+            "Access-Control-Max-Age",
+            "600"
+        );
     }
 
     private static void validateReservation(Reservation reservation) {
@@ -327,6 +489,93 @@ public class App {
         throw new IllegalArgumentException("No available tables for this reservation");
     }
 
+    private static synchronized int assignTableForUpdate(
+            Reservation reservation, String reservationId) {
+
+        LocalTime reservationStart = LocalTime.parse(reservation.getTime());
+        LocalTime reservationEnd = reservationStart.plusMinutes(120);
+
+        for (Table table : tables) {
+
+            if (table.getCapacity() < reservation.getPartySize()) {
+                continue;
+            }
+
+            boolean available = true;
+
+            for (Reservation existing : reservations) {
+
+                // Ignore the reservation currently being edited
+                if (existing.getId().equals(reservationId)) {
+                    continue;
+                }
+
+                if (existing.getDate().equals(reservation.getDate())
+                        && existing.getTableNumber() == table.getTableNumber()) {
+
+                    LocalTime existingStart = LocalTime.parse(existing.getTime());
+                    LocalTime existingEnd = existingStart.plusMinutes(120);
+
+                    boolean overlaps = reservationStart.isBefore(existingEnd)
+                            && existingStart.isBefore(reservationEnd);
+
+                    if (overlaps) {
+                        available = false;
+                        break;
+                    }
+                }
+            }
+
+            if (available) {
+                return table.getTableNumber();
+            }
+        }
+
+        throw new IllegalArgumentException("No available tables for this reservation");
+    }
+
+    private static synchronized List<Table> getAvailableTables(
+            String date, String time, int partySize) {
+
+        LocalTime reservationStart = LocalTime.parse(time);
+        LocalTime reservationEnd = reservationStart.plusMinutes(120);
+
+        List<Table> availableTables = new ArrayList<>();
+
+        for (Table table : tables) {
+
+            if (table.getCapacity() < partySize) {
+                continue;
+            }
+
+            boolean available = true;
+
+            for (Reservation existing : reservations) {
+
+                if (existing.getDate().equals(date)
+                        && existing.getTableNumber() == table.getTableNumber()) {
+
+                    LocalTime existingStart = LocalTime.parse(existing.getTime());
+                    LocalTime existingEnd = existingStart.plusMinutes(120);
+
+                    boolean overlaps = reservationStart.isBefore(existingEnd)
+                            && existingStart.isBefore(reservationEnd);
+
+                    if (overlaps) {
+                        available = false;
+                        break;
+                    }
+                }
+            }
+
+            if (available) {
+                availableTables.add(table);
+            }
+        }
+
+        return availableTables;
+    }
+
     private static void loadReservationsFromStorage() throws IOException, InterruptedException {
 
         HttpRequest request = HttpRequest.newBuilder()
@@ -370,6 +619,26 @@ public class App {
 
         if (response.statusCode() != 201) {
             throw new IOException("Could not save reservation to Storage Service");
+        }
+    }
+    private static void updateReservationInStorage(Reservation reservation)
+            throws IOException, InterruptedException {
+
+        String json = objectMapper.writeValueAsString(reservation);
+
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(STORAGE_URL + "/" + reservation.getId()))
+            .header("Content-Type", "application/json")
+            .PUT(HttpRequest.BodyPublishers.ofString(json))
+            .build();
+
+        HttpResponse<String> response = httpClient.send(
+            request,
+            HttpResponse.BodyHandlers.ofString()
+        );
+
+        if (response.statusCode() != 200) {
+            throw new IOException("Could not update reservation in Storage Service");
         }
     }
 

@@ -79,6 +79,50 @@ public class App {
 
                     return;
                 }
+                // PUT: Update an existing reservation
+                if (exchange.getRequestMethod().equalsIgnoreCase("PUT")) {
+
+                    String path = exchange.getRequestURI().getPath();
+                    String id = path.substring("/storage/reservations/".length());
+
+                    Reservation reservation = objectMapper.readValue(
+                        exchange.getRequestBody(),
+                        Reservation.class
+                    );
+
+                    // Make sure the URL ID and reservation ID match
+                    reservation.setId(id);
+
+                    boolean updated = StorageService.updateReservation(reservation);
+
+                    if (!updated) {
+                        String response = """
+                            {"error": "Reservation not found"}
+                            """;
+
+                        exchange.getResponseHeaders().set("Content-Type", "application/json");
+                        exchange.sendResponseHeaders(404, response.getBytes().length);
+
+                        try (OutputStream output = exchange.getResponseBody()) {
+                            output.write(response.getBytes());
+                        }
+
+                        return;
+                    }
+
+                    String response = """
+                        {"message": "Reservation updated successfully"}
+                        """;
+
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, response.getBytes().length);
+
+                    try (OutputStream output = exchange.getResponseBody()) {
+                        output.write(response.getBytes());
+                    }
+
+                    return;
+                }
 
                 // DELETE: Delete a reservation
                 if (exchange.getRequestMethod().equalsIgnoreCase("DELETE")) {
